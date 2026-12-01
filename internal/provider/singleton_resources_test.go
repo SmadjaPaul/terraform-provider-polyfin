@@ -51,7 +51,7 @@ func newFakePolyfin(t *testing.T) *fakePolyfin {
 				"publicAddress":           "https://tv.example.org",
 				"defaultAudioLanguage":    "eng",
 				"defaultSubtitleLanguage": "fre",
-				"sendAppsToSource":        false,
+				"sendToSource":            "owners",
 			})
 		default:
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
@@ -115,7 +115,7 @@ func singletonCases() []singletonCase {
 			typeName:    "polyfin_playback_source_policy",
 			newResource: NewPlaybackSourcePolicyResource,
 			emptyModel: func() any {
-				return &playbackSourcePolicyModel{ID: types.StringNull(), SendAppsToSource: types.BoolNull()}
+				return &playbackSourcePolicyModel{ID: types.StringNull(), SendToSource: types.StringNull()}
 			},
 		},
 	}

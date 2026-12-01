@@ -57,7 +57,7 @@ func baseSettings() map[string]any {
 		"versionOrder":            []string{"resolution-high", "source"},
 		"versionCodecOrder":       []string{"av1", "hevc", "vp9", "h264", "vc1", "mpeg4", "mpeg2video"},
 		"defaultAudioLanguage":    "fre",
-		"sendAppsToSource":        true,
+		"sendToSource":            "everyone",
 		"publicAddress":           "https://tv.smadja.dev",
 		"providerClientSecretSet": true,
 	}
@@ -107,7 +107,7 @@ func TestKnownProxiesIsPartialAndVerified(t *testing.T) {
 	if len(puts) != 1 || len(puts[0]) != 5 || puts[0]["knownProxies"] == nil || puts[0]["serverName"] == nil || puts[0]["language"] == nil {
 		t.Fatalf("expected one PUT holding only knownProxies, got %v", puts)
 	}
-	if settings["publicAddress"] != "https://tv.smadja.dev" || settings["sendAppsToSource"] != true || settings["providerClientSecretSet"] != true {
+	if settings["publicAddress"] != "https://tv.smadja.dev" || settings["sendToSource"] != "everyone" || settings["providerClientSecretSet"] != true {
 		t.Fatal("unrelated settings changed")
 	}
 	if got, _ := c.GetKnownProxies(context.Background()); !slices.Equal(got, []string{"10.244.0.0/16"}) {
