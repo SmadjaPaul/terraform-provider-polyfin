@@ -10,7 +10,7 @@ keeping addon removal explicit and irreversible operations outside Terraform.
 |------|---------|
 | OpenTofu | 1.11 or later; Atlantis is qualified with 1.13.1 |
 | Terraform | 1.14 or later when using Terraform instead of OpenTofu |
-| Polyfin | 0.60.x native administration API; `polyfin_playback_source_policy` needs 0.83 or later |
+| Polyfin | 0.60.x native administration API; `polyfin_playback_source_policy` needs 0.87 or later |
 
 ## Authentication
 
@@ -54,7 +54,8 @@ provider "polyfin" {
 - [`polyfin_playback_languages`](resources/playback_languages.md) owns the
   server-wide default audio and subtitle languages.
 - [`polyfin_playback_source_policy`](resources/playback_source_policy.md) owns
-  the server-wide **Send apps to the source** setting (Polyfin 0.83 or later).
+  the server-wide **Send apps to the source** setting (Polyfin 0.87 or later):
+  `owners`, `everyone` or `none`.
 - [`polyfin_identity_provider`](resources/identity_provider.md) owns Settings >
   Security > Identity provider (OIDC single sign-on).
 - [`polyfin_known_proxies`](resources/known_proxies.md) owns Settings >
