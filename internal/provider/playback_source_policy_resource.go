@@ -17,8 +17,8 @@ var _ resource.ResourceWithImportState = (*PlaybackSourcePolicyResource)(nil)
 type PlaybackSourcePolicyResource struct{ client *polyfin.Client }
 
 type playbackSourcePolicyModel struct {
-	ID               types.String `tfsdk:"id"`
-	SendAppsToSource types.Bool   `tfsdk:"send_apps_to_source"`
+	ID           types.String `tfsdk:"id"`
+	SendToSource types.String `tfsdk:"send_to_source"`
 }
 
 func NewPlaybackSourcePolicyResource() resource.Resource { return &PlaybackSourcePolicyResource{} }
@@ -29,12 +29,12 @@ func (r *PlaybackSourcePolicyResource) Metadata(_ context.Context, q resource.Me
 
 func (r *PlaybackSourcePolicyResource) Schema(_ context.Context, _ resource.SchemaRequest, a *resource.SchemaResponse) {
 	a.Schema = schema.Schema{
-		Description: "Only Polyfin's server-wide \"Send apps to the source\" playback setting (requires Polyfin 0.83+). Does not change addons, users or other settings.",
+		Description: "Only Polyfin's server-wide \"Send apps to the source\" playback setting (requires Polyfin 0.87+). Does not change addons, users or other settings.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{Computed: true, Description: "Singleton ID: server"},
-			"send_apps_to_source": schema.BoolAttribute{
+			"send_to_source": schema.StringAttribute{
 				Required:    true,
-				Description: "true redirects every app to the source (the debrid CDN) so video bytes skip the server, and shows the stream address, which may hold addon keys, to every user; false relays non-administrators through the server.",
+				Description: "Who is sent to the source of the version they play: owners (the default) sends an app there only when its user owns the source; everyone sends every app, so the source's address, which may hold addon keys, is told to every user; none relays every play through the server. One of owners, everyone or none.",
 			},
 		},
 	}
@@ -62,7 +62,7 @@ func (r *PlaybackSourcePolicyResource) Create(ctx context.Context, q resource.Cr
 		a.Diagnostics.AddError("Missing client", "Configure provider")
 		return
 	}
-	if err := r.client.SetSendAppsToSource(ctx, m.SendAppsToSource.ValueBool()); err != nil {
+	if err := r.client.SetSendToSource(ctx, m.SendToSource.ValueString()); err != nil {
 		a.Diagnostics.AddError("Playback source policy refused", err.Error())
 		return
 	}
@@ -80,13 +80,13 @@ func (r *PlaybackSourcePolicyResource) Read(ctx context.Context, q resource.Read
 		a.Diagnostics.AddError("Missing client", "Configure provider")
 		return
 	}
-	v, err := r.client.GetSendAppsToSource(ctx)
+	v, err := r.client.GetSendToSource(ctx)
 	if err != nil {
 		a.Diagnostics.AddError("Playback source policy read failed", err.Error())
 		return
 	}
 	m.ID = types.StringValue("server")
-	m.SendAppsToSource = types.BoolValue(v)
+	m.SendToSource = types.StringValue(v)
 	a.Diagnostics.Append(a.State.Set(ctx, &m)...)
 }
 
@@ -100,7 +100,7 @@ func (r *PlaybackSourcePolicyResource) Update(ctx context.Context, q resource.Up
 		a.Diagnostics.AddError("Missing client", "Configure provider")
 		return
 	}
-	if err := r.client.SetSendAppsToSource(ctx, m.SendAppsToSource.ValueBool()); err != nil {
+	if err := r.client.SetSendToSource(ctx, m.SendToSource.ValueString()); err != nil {
 		a.Diagnostics.AddError("Playback source policy update refused", err.Error())
 		return
 	}

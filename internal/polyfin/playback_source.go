@@ -4,44 +4,65 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 )
 
-// GetSendAppsToSource reads Polyfin's server-wide "Send apps to the source"
-// setting (Settings > Playback). When true, apps are redirected to the
-// version's source (the debrid CDN) whoever the user is, so the video bytes
-// skip the server. When false, only administrators are redirected for a server
-// addon and every other user is relayed through the server.
-func (c *Client) GetSendAppsToSource(ctx context.Context) (bool, error) {
-	if err := c.CheckAdmin(ctx); err != nil {
-		return false, err
+// SendToSourceChoices mirrors upstream accounts.SendToSourceChoices (Polyfin
+// 0.87): the values Settings > Playback > Send apps to the source holds.
+var SendToSourceChoices = []string{"owners", "everyone", "none"}
+
+// ValidateSendToSource applies upstream's rule: the choice must be one of
+// owners, everyone or none. Upstream refuses any other value with
+// invalid_send_to_source, so the provider refuses it before the write.
+func ValidateSendToSource(choice string) error {
+	if !slices.Contains(SendToSourceChoices, choice) {
+		return fmt.Errorf("unknown send to source choice %q, expected one of %s", choice, strings.Join(SendToSourceChoices, ", "))
 	}
-	var result struct {
-		SendAppsToSource *bool `json:"sendAppsToSource"`
-	}
-	if _, err := c.request(ctx, "GET", "/admin/api/settings", nil, &result); err != nil {
-		return false, err
-	}
-	if result.SendAppsToSource == nil {
-		return false, errors.New("Polyfin settings missing sendAppsToSource (requires Polyfin 0.83 or later)")
-	}
-	return *result.SendAppsToSource, nil
+	return nil
 }
 
-// SetSendAppsToSource sends only sendAppsToSource: upstream's settings PUT is
+// GetSendToSource reads Polyfin's server-wide "Send apps to the source"
+// setting (Settings > Playback). Since Polyfin 0.87 the former switch
+// sendAppsToSource is a choice: owners, the default, sends an app to the
+// version's source (the debrid CDN) only when its user owns it; everyone
+// sends every app, so the source's address, which may hold the key an addon
+// was configured with, is told to every user; none relays every play through
+// the server.
+func (c *Client) GetSendToSource(ctx context.Context) (string, error) {
+	if err := c.CheckAdmin(ctx); err != nil {
+		return "", err
+	}
+	var result struct {
+		SendToSource *string `json:"sendToSource"`
+	}
+	if _, err := c.request(ctx, "GET", "/admin/api/settings", nil, &result); err != nil {
+		return "", err
+	}
+	if result.SendToSource == nil {
+		return "", errors.New("Polyfin settings missing sendToSource (requires Polyfin 0.87 or later)")
+	}
+	return *result.SendToSource, nil
+}
+
+// SetSendToSource sends only sendToSource: upstream's settings PUT is
 // partial, so every other setting keeps its value. The value is read back.
-func (c *Client) SetSendAppsToSource(ctx context.Context, enabled bool) error {
+func (c *Client) SetSendToSource(ctx context.Context, choice string) error {
+	if err := ValidateSendToSource(choice); err != nil {
+		return err
+	}
 	if err := c.CheckAdmin(ctx); err != nil {
 		return err
 	}
-	if err := c.putSetting(ctx, map[string]any{"sendAppsToSource": enabled}); err != nil {
+	if err := c.putSetting(ctx, map[string]any{"sendToSource": choice}); err != nil {
 		return err
 	}
-	current, err := c.GetSendAppsToSource(ctx)
+	current, err := c.GetSendToSource(ctx)
 	if err != nil {
 		return err
 	}
-	if current != enabled {
-		return fmt.Errorf("Polyfin sendAppsToSource readback mismatch")
+	if current != choice {
+		return fmt.Errorf("Polyfin sendToSource readback mismatch")
 	}
 	return nil
 }
