@@ -22,6 +22,18 @@ func ValidateSendToSource(choice string) error {
 	return nil
 }
 
+// SendToSourceFromLegacySwitch converts the former boolean switch into the
+// choice Polyfin holds since 0.87. Upstream's own migration of the setting
+// (internal/database/migrations/0276_send_to_source.sql) turns the switch on
+// into everyone and off into owners, so a Terraform state written before the
+// change is migrated the same way.
+func SendToSourceFromLegacySwitch(enabled bool) string {
+	if enabled {
+		return "everyone"
+	}
+	return "owners"
+}
+
 // GetSendToSource reads Polyfin's server-wide "Send apps to the source"
 // setting (Settings > Playback). Since Polyfin 0.87 the former switch
 // sendAppsToSource is a choice: owners, the default, sends an app to the

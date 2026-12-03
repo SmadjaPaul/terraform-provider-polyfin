@@ -55,7 +55,9 @@ provider "polyfin" {
   server-wide default audio and subtitle languages.
 - [`polyfin_playback_source_policy`](resources/playback_source_policy.md) owns
   the server-wide **Send apps to the source** setting (Polyfin 0.87 or later):
-  `owners`, `everyone` or `none`.
+  `owners`, `everyone` or `none`. The state of the former boolean switch is
+  migrated by the provider, on becoming `everyone` and off becoming `owners`:
+  see [migration](resources/playback_source_policy.md#migration-from-the-former-switch).
 - [`polyfin_identity_provider`](resources/identity_provider.md) owns Settings >
   Security > Identity provider (OIDC single sign-on).
 - [`polyfin_known_proxies`](resources/known_proxies.md) owns Settings >
@@ -76,4 +78,12 @@ back, stop the affected plan/apply, pin the last known-good provider version,
 run a plan, and restore the previous configuration. Do not delete or replace a
 published tag or release, and do not remove the native addon through
 Terraform.
+
+A schema change that renames or retypes an attribute migrates the saved
+state through the provider's state upgrader, so the state of a previous
+provider release is read and rewritten by the provider itself. The
+configuration of the root follows the new attribute in the same change, and
+the rollback of such a migration restores the state saved before it, because
+Terraform refuses a saved state that is newer than the schema of the
+provider.
 
