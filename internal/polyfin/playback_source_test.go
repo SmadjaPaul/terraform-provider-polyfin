@@ -171,3 +171,15 @@ func TestSendToSourceRequiresANewServer(t *testing.T) {
 		t.Fatalf("the error does not name the required version: %v", err)
 	}
 }
+
+// The former boolean switch is converted the way upstream's own migration
+// converts it (internal/database/migrations/0276_send_to_source.sql): on
+// becomes everyone, off becomes owners.
+func TestSendToSourceFromLegacySwitch(t *testing.T) {
+	if got := SendToSourceFromLegacySwitch(true); got != "everyone" {
+		t.Fatalf("the switch on became %q, want %q", got, "everyone")
+	}
+	if got := SendToSourceFromLegacySwitch(false); got != "owners" {
+		t.Fatalf("the switch off became %q, want %q", got, "owners")
+	}
+}

@@ -38,3 +38,52 @@ https://github.com/moodiness/polyfin/blob/v0.89.2/docs/playback.md#who-is-sent-t
 and the settings document itself, where `sendToSource` is one of
 `accounts.SendToSourceChoices`:
 https://github.com/moodiness/polyfin/blob/v0.89.2/internal/admin/users.go
+
+## Migration from the former switch
+
+The resource was published with the boolean switch `send_apps_to_source`,
+which is schema version 0. The choice `send_to_source` is schema version 1.
+Terraform asks the provider to upgrade a state that is older than the schema
+the provider advertises, and the provider migrates it: the switch is
+converted the way Polyfin's own migration of the setting converts it, on
+becoming `everyone` and off becoming `owners`.
+
+The migration rewrites the state only. It never calls Polyfin, and the
+setting the server holds is left untouched.
+
+The configuration must follow the state in the same change:
+
+```hcl
+# before, with provider 0.1.9
+resource "polyfin_playback_source_policy" "server" {
+  send_apps_to_source = true
+}
+
+# after
+resource "polyfin_playback_source_policy" "server" {
+  send_to_source = "everyone"
+}
+```
+
+The migrated state holds the same meaning as the setting the server already
+holds, so the plan is empty when the configuration is updated this way. A
+saved state that does not hold the former switch, or that does not hold the
+singleton identity, is refused: the provider never guesses a value. Such a
+state is recovered by importing the resource with the identifier `server`,
+after the configuration has been updated.
+
+### Rollback of the migration
+
+The migration is a state change, so it is rolled back like any other state
+change:
+
+1. Stop the plans and applies of the affected root.
+2. Restore the state saved before the migration. A state of schema version 1
+   is not readable by provider 0.1.9: Terraform refuses a saved state that is
+   newer than the schema of the provider, so the previous state file is the
+   rollback point, not the provider version alone.
+3. Pin the last known-good provider version, restore the former
+   `send_apps_to_source` configuration and review the plan.
+
+The native setting is never reset by the rollback: the resource refuses
+destruction, and the server keeps the choice it holds.
