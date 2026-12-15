@@ -69,6 +69,11 @@ provider "polyfin" {
 The provider refuses implicit destruction. Removing `polyfin_addon` from
 configuration produces a diagnostic and leaves the native addon untouched.
 
+## Acceptance
+
+- [Non-admin onboarding journey](journey-non-admin.md): the path of a plain
+  user, from the sign-in of a synthetic account to the playback on a television.
+
 ## Versioning and rollback
 
 Provider releases are immutable, signed GoReleaser GitHub releases. Pin an
