@@ -45,6 +45,9 @@ Production Atlantis configuration and a Registry release are **not** part of
 this bootstrap. No Polyfin admin cookie, TorBox key or manifest address is
 included here.
 
+The [non-admin onboarding journey](docs/journey-non-admin.md) walks the path
+of a plain user, from the sign-in of a synthetic account to the playback.
+
 Registry documentation is available in [docs/index.md](docs/index.md),
 including the write-only manifest contract, import identity and rollback
 procedure.
