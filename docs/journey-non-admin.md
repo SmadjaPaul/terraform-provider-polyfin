@@ -2,7 +2,8 @@
 
 The harness of `internal/journey` walks the onboarding of a **synthetic**
 non-admin account, from the sign-in to the playback on a television. The
-password and the identity provider token are read from protected files.
+account is a `polyfin_user` with `is_administrator = false`; the password
+and the identity provider token are read from protected files.
 
 | Step | What it proves | Result on the synthetic server |
 |------|----------------|-------------------------------|
