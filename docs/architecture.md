@@ -28,7 +28,12 @@ verified against an existing Polyfin-local UUID.
 Native addon API contract verified against upstream tag v0.60.0:
 https://github.com/moodiness/polyfin/blob/v0.60.0/internal/admin/addons.go
 
-The provider does **not** own user accounts, OIDC identities, playback
+The provider owns only the local accounts declared as `polyfin_user`, meant for
+service accounts. `password_wo` is write-only, never placed in state, and
+`password_wo_version` is the public counter that sends it again. The password
+cannot be read back, so the provider does **not** detect its drift.
+
+The provider does **not** own any other user account, OIDC identities, playback
 histories, playlists, databases, family media, secrets or backups.
 
 ## Canonical Public address (PLT-135)

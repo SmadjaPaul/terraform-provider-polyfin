@@ -64,6 +64,9 @@ provider "polyfin" {
   Security > Known proxies.
 - [`polyfin_version_order`](resources/version_order.md) owns the server-wide
   version order (preferred audio language first, for example).
+- [`polyfin_user`](resources/user.md) owns one local account, for example a
+  service account, and [changes its password](resources/user.md#changing-the-password)
+  in place.
 - [`polyfin_addons`](data-sources/addons.md) reads redacted addon summaries.
 
 The provider refuses implicit destruction. Removing `polyfin_addon` from

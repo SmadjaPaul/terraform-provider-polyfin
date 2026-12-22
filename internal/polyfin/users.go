@@ -97,3 +97,30 @@ func (c *Client) SetUserDownloads(ctx context.Context, id string, allowed bool) 
 	}
 	return u, nil
 }
+
+// SetUserPassword replaces the password of an account with
+// PATCH /admin/api/users/{id}. The body carries that single field, so every
+// other setting of the account stays as it is. Polyfin never returns a
+// password, so only the identity of the changed account can be checked.
+// Polyfin then signs the account out of all its devices: the tokens opened
+// with the former password stop working.
+func (c *Client) SetUserPassword(ctx context.Context, id, password string) error {
+	if id == "" || password == "" {
+		return errors.New("Polyfin password change needs a user id and a password")
+	}
+	if err := c.CheckAdmin(ctx); err != nil {
+		return err
+	}
+	var changed User
+	code, err := c.request(ctx, "PATCH", "/admin/api/users/"+url.PathEscape(id), map[string]string{"password": password}, &changed)
+	if code == http.StatusBadRequest {
+		return errors.New("Polyfin refused the password (HTTP 400): it takes 8 characters at least and 256 bytes at most")
+	}
+	if err != nil {
+		return err
+	}
+	if changed.ID != id {
+		return errors.New("Polyfin user password readback mismatch")
+	}
+	return nil
+}

@@ -52,6 +52,20 @@ Configure either `POLYFIN_ADMIN_COOKIE_FILE` or both
 restricted local files; never hardcode credentials in Terraform files or CLI
 arguments.
 
+## Automated test: password change of `polyfin_user`
+
+`internal/acceptance` runs a real OpenTofu 1.11+ binary against a stateful fake
+server. It is opt-in, and skipped by the CI:
+
+```sh
+TF_ACC=1 go test -count=1 -v ./internal/acceptance
+```
+
+`POLYFIN_ACC_TOFU` names another OpenTofu binary than `tofu`. To run the same
+scenario against this sandbox, set `POLYFIN_ACC_ENDPOINT=http://127.0.0.1:18096`
+and the sandbox administrator's credential files; any other host than `127.0.0.1`
+is refused. The test creates the account `svc-acceptance` and destroys it.
+
 ## Acceptance matrix — requires an actual run
 
 1. Confirm `GET /admin/api/session` returns
