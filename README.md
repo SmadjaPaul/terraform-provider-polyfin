@@ -19,6 +19,7 @@ GPG-signed Registry release.
 - `polyfin_known_proxies` singleton resource: Settings > Security > Known proxies, canonical entries only, partial `knownProxies` update read back; destroy is blocked.
 - `polyfin_version_order` singleton resource: the server-wide version order (for example `language` first to rank the preferred audio language), partial `versionOrder` update read back; destroy is blocked.
 - `polyfin_identity_provider` singleton resource: Settings > Security > Identity provider (OIDC issuer, client ID, write-only client secret, claims), partial update read back; destroy is blocked.
+- `polyfin_user`: one local account, for example a service account, with a write-only password (`password_wo`) changed in place when `password_wo_version` changes.
 - `polyfin_addons` data source: JSON summaries of only
   `id,name,kind,enabled`, never raw manifest URLs.
 

@@ -18,15 +18,18 @@ var _ resource.Resource = (*UserResource)(nil)
 var _ resource.ResourceWithConfigure = (*UserResource)(nil)
 var _ resource.ResourceWithImportState = (*UserResource)(nil)
 
-// UserResource manages one local Polyfin account. Every attribute forces a
-// replacement: the account is created once and rotating the password means
-// recreating it. The password is write-only and never enters the state.
+// UserResource manages one local Polyfin account. The name and the
+// administrator and hidden flags force a replacement; the download permission
+// and the password are updated in place. The password is write-only: it is
+// sent at creation and when password_wo_version changes, and never enters the
+// state.
 type UserResource struct{ client *polyfin.Client }
 
 type userModel struct {
 	ID                       types.String `tfsdk:"id"`
 	Name                     types.String `tfsdk:"name"`
 	PasswordWO               types.String `tfsdk:"password_wo"`
+	PasswordWOVersion        types.Int64  `tfsdk:"password_wo_version"`
 	IsAdministrator          types.Bool   `tfsdk:"is_administrator"`
 	IsHidden                 types.Bool   `tfsdk:"is_hidden"`
 	EnableContentDownloading types.Bool   `tfsdk:"enable_content_downloading"`
@@ -40,13 +43,17 @@ func (r *UserResource) Metadata(_ context.Context, q resource.MetadataRequest, a
 
 func (r *UserResource) Schema(_ context.Context, _ resource.SchemaRequest, a *resource.SchemaResponse) {
 	a.Schema = schema.Schema{
-		Description: "A local Polyfin account (for example a service account). Does not manage groups, parental control or identity-provider links. Changing the name, password, administrator or hidden flag replaces the account; enable_content_downloading is updated in place.",
+		Description: "A local Polyfin account (for example a service account). Does not manage groups, parental control or identity-provider links. Changing the name, administrator or hidden flag replaces the account; the password (through password_wo_version) and enable_content_downloading are updated in place.",
 		Attributes: map[string]schema.Attribute{
 			"id":   schema.StringAttribute{Computed: true, Description: "Polyfin user id.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"name": schema.StringAttribute{Required: true, Description: "Sign-in name.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"password_wo": schema.StringAttribute{
 				Required: true, WriteOnly: true, Sensitive: true,
-				Description: "Initial password, sent once at creation and never stored in the state (needs OpenTofu 1.11+ or Terraform 1.11+).",
+				Description: "Password, sent at creation and when password_wo_version is set or changes; never stored in the state (needs OpenTofu 1.11+ or Terraform 1.11+). A new value alone changes nothing.",
+			},
+			"password_wo_version": schema.Int64Attribute{
+				Optional:    true,
+				Description: "Non-sensitive rotation counter. Change it to send password_wo again: the password is replaced in place and Polyfin signs the account out of all its devices.",
 			},
 			"is_administrator": schema.BoolAttribute{Required: true, Description: "Administrator flag. Replaces the account when changed.", PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()}},
 			"is_hidden":        schema.BoolAttribute{Required: true, Description: "Hide the account from sign-in screens. Replaces the account when changed.", PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()}},
@@ -122,14 +129,31 @@ func (r *UserResource) Read(ctx context.Context, q resource.ReadRequest, a *reso
 }
 
 func (r *UserResource) Update(ctx context.Context, q resource.UpdateRequest, a *resource.UpdateResponse) {
-	var m userModel
+	var m, prior userModel
+	var pw types.String
 	a.Diagnostics.Append(q.Plan.Get(ctx, &m)...)
+	a.Diagnostics.Append(q.State.Get(ctx, &prior)...)
+	a.Diagnostics.Append(q.Config.GetAttribute(ctx, path.Root("password_wo"), &pw)...)
 	if a.Diagnostics.HasError() {
 		return
 	}
-	if _, err := r.client.SetUserDownloads(ctx, m.ID.ValueString(), m.EnableContentDownloading.ValueBool()); err != nil {
-		a.Diagnostics.AddError("Polyfin user downloads refused", err.Error())
+	if r.client == nil {
+		a.Diagnostics.AddError("Missing client", "Configure provider")
 		return
+	}
+	if !m.EnableContentDownloading.Equal(prior.EnableContentDownloading) {
+		if _, err := r.client.SetUserDownloads(ctx, m.ID.ValueString(), m.EnableContentDownloading.ValueBool()); err != nil {
+			a.Diagnostics.AddError("Polyfin user downloads refused", err.Error())
+			return
+		}
+	}
+	// The password goes last: a failure keeps the former version in the state,
+	// so the next apply sends it again. Removing the version sends nothing.
+	if !m.PasswordWOVersion.IsNull() && !m.PasswordWOVersion.Equal(prior.PasswordWOVersion) {
+		if err := r.client.SetUserPassword(ctx, m.ID.ValueString(), pw.ValueString()); err != nil {
+			a.Diagnostics.AddError("Polyfin user password refused", err.Error())
+			return
+		}
 	}
 	m.PasswordWO = types.StringNull()
 	a.Diagnostics.Append(a.State.Set(ctx, &m)...)
