@@ -17,6 +17,7 @@ import (
 var _ resource.Resource = (*UserResource)(nil)
 var _ resource.ResourceWithConfigure = (*UserResource)(nil)
 var _ resource.ResourceWithImportState = (*UserResource)(nil)
+var _ resource.ResourceWithValidateConfig = (*UserResource)(nil)
 
 // UserResource manages one local Polyfin account. The name and the
 // administrator and hidden flags force a replacement; the download permission
@@ -62,6 +63,16 @@ func (r *UserResource) Schema(_ context.Context, _ resource.SchemaRequest, a *re
 				Description: "\"Can download\" permission (Jellyfin CanDownload / EnableContentDownloading). Music Assistant marks every track of an account without it as unavailable. Updated in place; only this permission is written, every other setting of the account is left as is.",
 			},
 		},
+	}
+}
+
+// ValidateConfig refuses an empty password at plan time. A value that is not
+// known yet is left to the apply.
+func (r *UserResource) ValidateConfig(ctx context.Context, q resource.ValidateConfigRequest, a *resource.ValidateConfigResponse) {
+	var pw types.String
+	a.Diagnostics.Append(q.Config.GetAttribute(ctx, path.Root("password_wo"), &pw)...)
+	if !pw.IsNull() && !pw.IsUnknown() && pw.ValueString() == "" {
+		a.Diagnostics.AddAttributeError(path.Root("password_wo"), "Empty Polyfin user password", "password_wo must not be empty.")
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/SmadjaPaul/terraform-provider-polyfin/internal/polyfin"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	schema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -95,8 +96,38 @@ func TestUserSchemaKeepsThePasswordOutOfTheStateAndUpdatesInPlace(t *testing.T) 
 	if pw := resp.Schema.Attributes["password_wo"]; !pw.IsWriteOnly() || !pw.IsSensitive() {
 		t.Fatal("the password must be write-only and sensitive")
 	}
-	if v := resp.Schema.Attributes["password_wo_version"]; !v.IsOptional() || v.IsComputed() || v.IsWriteOnly() {
-		t.Fatal("the version must be a plain optional attribute, compared with the state")
+	version, ok := resp.Schema.Attributes["password_wo_version"].(schema.Int64Attribute)
+	if !ok || !version.IsOptional() || version.IsComputed() || version.IsWriteOnly() {
+		t.Fatal("the version must be a plain optional number, compared with the state")
+	}
+	// A RequiresReplace here would recreate the account at each rotation.
+	if n := len(version.PlanModifiers); n != 0 {
+		t.Fatalf("the version has %d plan modifiers, want none: a rotation is an in-place update", n)
+	}
+}
+
+func TestUserConfigRefusesAnEmptyPasswordAtPlanTime(t *testing.T) {
+	r := &UserResource{}
+	for name, tc := range map[string]struct {
+		password types.String
+		refused  bool
+	}{
+		"empty":   {types.StringValue(""), true},
+		"set":     {types.StringValue(syntheticPassword), false},
+		"unknown": {types.StringUnknown(), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := managedUser(types.Int64Value(1), false)
+			m.PasswordWO = tc.password
+			config := singletonState(t, r, &m)
+			var resp resource.ValidateConfigResponse
+			r.ValidateConfig(context.Background(), resource.ValidateConfigRequest{
+				Config: tfsdk.Config{Schema: config.Schema, Raw: config.Raw},
+			}, &resp)
+			if resp.Diagnostics.HasError() != tc.refused {
+				t.Fatalf("refused %v, want %v: %v", !tc.refused, tc.refused, resp.Diagnostics)
+			}
+		})
 	}
 }
 
