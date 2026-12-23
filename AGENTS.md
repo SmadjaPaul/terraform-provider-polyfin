@@ -9,7 +9,7 @@ secret in the state.
 
 | Tool | Version | Source of truth |
 |------|---------|-----------------|
-| Go | `go 1.24.0` | the `go` directive of `go.mod` |
+| Go | `go 1.26.12` | the `go` directive of `go.mod` |
 
 `go.mod` is the authority for the Go version. `mise.lock` pins the exact
 archives and their sha256 checksums (macos-arm64, linux-x64, linux-arm64),
@@ -41,7 +41,7 @@ because the Optio init script runs with `set -e` and a failure there would
 keep the pod from starting. Set `OPTIO_SETUP_STRICT=1` to propagate the
 failures instead (this is what the tests use).
 
-In a pod, `go version` reports `go version go1.24.0 linux/amd64` once the
+In a pod, `go version` reports `go version go1.26.12 linux/amd64` once the
 setup has run.
 
 ## Commands
