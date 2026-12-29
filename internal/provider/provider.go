@@ -61,9 +61,13 @@ func (p *PolyfinProvider) Resources(_ context.Context) []func() resource.Resourc
 		func() resource.Resource { return NewKnownProxiesResource() },
 		func() resource.Resource { return NewVersionOrderResource() },
 		func() resource.Resource { return NewUserResource() },
+		func() resource.Resource { return NewSmartListResource() },
 		func() resource.Resource { return NewIdentityProviderResource() },
 	}
 }
 func (p *PolyfinProvider) DataSources(_ context.Context) []func() datasource.DataSource {
-	return []func() datasource.DataSource{func() datasource.DataSource { return NewAddonsDataSource() }}
+	return []func() datasource.DataSource{
+		func() datasource.DataSource { return NewAddonsDataSource() },
+		func() datasource.DataSource { return NewSmartListCatalogDataSource() },
+	}
 }
