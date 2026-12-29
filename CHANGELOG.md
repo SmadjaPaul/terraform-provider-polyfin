@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `polyfin_smart_list` resource and `polyfin_smart_list_catalog` data source (PLT-1164):
+  server-wide smart lists (libraries made of catalogs, rules and exclusions).
+  Import by id or `name:<name>`; creating a name that exists is refused.
+
 ## 0.1.12
 
 ### Added
