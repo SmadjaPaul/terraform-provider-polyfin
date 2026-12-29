@@ -183,3 +183,46 @@ func TestSendToSourceFromLegacySwitch(t *testing.T) {
 		t.Fatalf("the switch off became %q, want %q", got, "owners")
 	}
 }
+
+// The Android TV and Moonfin switch is written alone and read back. A server
+// older than 0.158 has no such setting: nothing is written.
+func TestRedirectAndroidRanges(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		settings map[string]any
+		wantPuts int
+		wantErr  bool
+	}{
+		{name: "0.158 and later", settings: map[string]any{"redirectAndroidRanges": false, "serverName": "Polyfin", "language": "fr"}, wantPuts: 1},
+		{name: "before 0.158", settings: map[string]any{"serverName": "Polyfin", "language": "fr"}, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			puts := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch {
+				case r.URL.Path == "/admin/api/session":
+					fmt.Fprint(w, `{"user":{"isAdministrator":true}}`)
+				case r.Method == "PUT":
+					puts++
+					var data map[string]any
+					if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+						t.Error(err)
+					}
+					tc.settings["redirectAndroidRanges"] = data["redirectAndroidRanges"]
+				default:
+					_ = json.NewEncoder(w).Encode(tc.settings)
+				}
+			}))
+			defer srv.Close()
+			c, err := New(srv.URL, cookie(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = c.SetRedirectAndroidRanges(context.Background(), true)
+			if (err != nil) != tc.wantErr || puts != tc.wantPuts {
+				t.Fatalf("err %v, puts %d", err, puts)
+			}
+		})
+	}
+}

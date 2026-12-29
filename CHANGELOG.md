@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.12
+
+### Added
+
+- `polyfin_playback_source_policy`: new optional attribute
+  `redirect_android_ranges` ("Allow redirects for Android TV and Moonfin",
+  Polyfin 0.158+). Existing configurations plan no change.
+
 ## 0.1.11
 
 ### Added
