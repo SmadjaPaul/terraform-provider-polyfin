@@ -1,6 +1,16 @@
 name: Release
 
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish, for example 0.1.14 (the tag becomes v0.1.14)"
+        required: true
+        type: string
+      commit:
+        description: "Full commit SHA on main to release; empty = the current head of main"
+        required: false
+        type: string
   push:
     tags:
       - 'v*'
@@ -11,10 +21,42 @@ permissions:
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
+    # A manual run is only valid from main; a tag push runs as before.
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.commit || '' }}
+      # Manual run: check the inputs, then create the tag here with the job's own
+      # token. A tag pushed by GITHUB_TOKEN starts no second workflow, and GoReleaser
+      # below runs in this same job on that tag, so the signed release is made once.
+      - name: Create the release tag (manual run only)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          version="${INPUT_VERSION#v}"
+          if ! printf '%s' "${version}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "version must look like 0.1.14" >&2
+            exit 1
+          fi
+          tag="v${version}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "tag ${tag} already exists: a release is never replaced" >&2
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
+            echo "commit $(git rev-parse HEAD) is not on main" >&2
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag "${tag}" HEAD
+          git push origin "refs/tags/${tag}"
+          echo "tagged ${tag} at $(git rev-parse HEAD)"
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
