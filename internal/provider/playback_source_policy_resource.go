@@ -7,6 +7,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	schema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -21,6 +23,8 @@ type PlaybackSourcePolicyResource struct{ client *polyfin.Client }
 type playbackSourcePolicyModel struct {
 	ID           types.String `tfsdk:"id"`
 	SendToSource types.String `tfsdk:"send_to_source"`
+
+	RedirectAndroidRanges types.Bool `tfsdk:"redirect_android_ranges"`
 }
 
 // playbackSourcePolicyPriorModel is the state of schema version 0: the
@@ -61,6 +65,12 @@ func playbackSourcePolicySchema() schema.Schema {
 				Required:    true,
 				Description: "Who is sent to the source of the version they play: owners (the default) sends an app there only when its user owns the source; everyone sends every app, so the source's address, which may hold addon keys, is told to every user; none relays every play through the server. One of owners, everyone or none.",
 			},
+			"redirect_android_ranges": schema.BoolAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "Whether send_to_source also applies to the HTTPS video ranges of Android TV and Moonfin (Polyfin 0.158+). Off, those are relayed through the server. Left unset, the server's value is kept.",
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			},
 		},
 	}
 }
@@ -95,6 +105,10 @@ func (r *PlaybackSourcePolicyResource) Create(ctx context.Context, q resource.Cr
 		a.Diagnostics.AddError("Playback source policy refused", err.Error())
 		return
 	}
+	if err := r.applyRedirectAndroidRanges(ctx, &m); err != nil {
+		a.Diagnostics.AddError("Playback source policy refused", err.Error())
+		return
+	}
 	m.ID = types.StringValue("server")
 	a.Diagnostics.Append(a.State.Set(ctx, &m)...)
 }
@@ -116,6 +130,12 @@ func (r *PlaybackSourcePolicyResource) Read(ctx context.Context, q resource.Read
 	}
 	m.ID = types.StringValue("server")
 	m.SendToSource = types.StringValue(v)
+	redirect, err := r.client.GetRedirectAndroidRanges(ctx)
+	if err != nil {
+		a.Diagnostics.AddError("Playback source policy read failed", err.Error())
+		return
+	}
+	m.RedirectAndroidRanges = types.BoolPointerValue(redirect)
 	a.Diagnostics.Append(a.State.Set(ctx, &m)...)
 }
 
@@ -133,8 +153,28 @@ func (r *PlaybackSourcePolicyResource) Update(ctx context.Context, q resource.Up
 		a.Diagnostics.AddError("Playback source policy update refused", err.Error())
 		return
 	}
+	if err := r.applyRedirectAndroidRanges(ctx, &m); err != nil {
+		a.Diagnostics.AddError("Playback source policy update refused", err.Error())
+		return
+	}
 	m.ID = types.StringValue("server")
 	a.Diagnostics.Append(a.State.Set(ctx, &m)...)
+}
+
+// applyRedirectAndroidRanges writes the switch when the configuration sets it,
+// then records what the server holds (null before Polyfin 0.158).
+func (r *PlaybackSourcePolicyResource) applyRedirectAndroidRanges(ctx context.Context, m *playbackSourcePolicyModel) error {
+	if !m.RedirectAndroidRanges.IsNull() && !m.RedirectAndroidRanges.IsUnknown() {
+		if err := r.client.SetRedirectAndroidRanges(ctx, m.RedirectAndroidRanges.ValueBool()); err != nil {
+			return err
+		}
+	}
+	v, err := r.client.GetRedirectAndroidRanges(ctx)
+	if err != nil {
+		return err
+	}
+	m.RedirectAndroidRanges = types.BoolPointerValue(v)
+	return nil
 }
 
 func (r *PlaybackSourcePolicyResource) Delete(_ context.Context, _ resource.DeleteRequest, a *resource.DeleteResponse) {
@@ -198,7 +238,8 @@ func upgradePlaybackSourcePolicyState(ctx context.Context, q resource.UpgradeSta
 	}
 	a.State = tfsdk.State{Schema: playbackSourcePolicySchema()}
 	a.Diagnostics.Append(a.State.Set(ctx, &playbackSourcePolicyModel{
-		ID:           prior.ID,
-		SendToSource: types.StringValue(polyfin.SendToSourceFromLegacySwitch(prior.SendAppsToSource.ValueBool())),
+		ID:                    prior.ID,
+		SendToSource:          types.StringValue(polyfin.SendToSourceFromLegacySwitch(prior.SendAppsToSource.ValueBool())),
+		RedirectAndroidRanges: types.BoolNull(),
 	})...)
 }

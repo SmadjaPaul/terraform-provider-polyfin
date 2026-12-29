@@ -9,9 +9,14 @@ keeps its meaning (on became **Everyone**, off **Owners only**).
 
 ```hcl
 resource "polyfin_playback_source_policy" "server" {
-  send_to_source = "owners"
+  send_to_source          = "everyone"
+  redirect_android_ranges = true # optional, Polyfin 0.158+
 }
 ```
+
+`redirect_android_ranges` is **Allow redirects for Android TV and Moonfin**:
+Polyfin relays the HTTPS video ranges of those apps since 0.127.0 unless it is
+on (0.158.0). Left unset, the server keeps its value.
 
 - `owners` (Polyfin's default): an app is sent to the version's source, the
   debrid CDN, only when its user owns that source. An administrator is sent

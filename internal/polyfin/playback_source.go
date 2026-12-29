@@ -78,3 +78,43 @@ func (c *Client) SetSendToSource(ctx context.Context, choice string) error {
 	}
 	return nil
 }
+
+// GetRedirectAndroidRanges reads "Allow redirects for Android TV and Moonfin"
+// (Settings > Playback, Polyfin 0.158+). Off, Polyfin relays the HTTPS byte
+// ranges of those apps even when sendToSource would redirect them. An older
+// server has no such setting: the result is then nil.
+func (c *Client) GetRedirectAndroidRanges(ctx context.Context) (*bool, error) {
+	if err := c.CheckAdmin(ctx); err != nil {
+		return nil, err
+	}
+	var result struct {
+		RedirectAndroidRanges *bool `json:"redirectAndroidRanges"`
+	}
+	if _, err := c.request(ctx, "GET", "/admin/api/settings", nil, &result); err != nil {
+		return nil, err
+	}
+	return result.RedirectAndroidRanges, nil
+}
+
+// SetRedirectAndroidRanges sends only redirectAndroidRanges and reads it back.
+// It refuses a server without the setting before any write.
+func (c *Client) SetRedirectAndroidRanges(ctx context.Context, enabled bool) error {
+	current, err := c.GetRedirectAndroidRanges(ctx)
+	if err != nil {
+		return err
+	}
+	if current == nil {
+		return errors.New("Polyfin settings missing redirectAndroidRanges (requires Polyfin 0.158 or later)")
+	}
+	if err := c.putSetting(ctx, map[string]any{"redirectAndroidRanges": enabled}); err != nil {
+		return err
+	}
+	current, err = c.GetRedirectAndroidRanges(ctx)
+	if err != nil {
+		return err
+	}
+	if current == nil || *current != enabled {
+		return fmt.Errorf("Polyfin redirectAndroidRanges readback mismatch")
+	}
+	return nil
+}
