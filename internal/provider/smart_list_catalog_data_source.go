@@ -3,6 +3,8 @@ package provider
 import (
 	"context"
 	"fmt"
+	"sort"
+	"strings"
 
 	"github.com/SmadjaPaul/terraform-provider-polyfin/internal/polyfin"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -84,11 +86,40 @@ func (d *SmartListCatalogDataSource) Read(ctx context.Context, q datasource.Read
 	}
 	if len(hits) != 1 {
 		r.Diagnostics.AddError("Catalog not found or ambiguous",
-			fmt.Sprintf("%d catalogs match addon %q and catalog %q: name the type, or fix the names.", len(hits), m.AddonName.ValueString(), m.CatalogName.ValueString()))
+			fmt.Sprintf("%d catalogs match addon %q and catalog %q: name the type, or fix the names. Available: %s",
+				len(hits), m.AddonName.ValueString(), m.CatalogName.ValueString(), availableCatalogs(all, m.AddonName.ValueString())))
 		return
 	}
 	m.Type = types.StringValue(hits[0].CatalogType)
 	m.AddonID = types.StringValue(hits[0].AddonID)
 	m.CatalogID = types.StringValue(hits[0].CatalogID)
 	r.Diagnostics.Append(r.State.Set(ctx, &m)...)
+}
+
+// availableCatalogs names what a lookup could have meant: the catalogs of the
+// addon when its name exists, else the names of every source. Names and types
+// only, never an id, so that the message can be shown in a log.
+func availableCatalogs(all []polyfin.SmartCatalogInfo, addon string) string {
+	var inAddon, sources []string
+	seen := map[string]bool{}
+	for _, c := range all {
+		if !seen[c.AddonName] {
+			seen[c.AddonName] = true
+			sources = append(sources, fmt.Sprintf("%q", c.AddonName))
+		}
+		if c.AddonName == addon {
+			inAddon = append(inAddon, fmt.Sprintf("%q (%s)", c.CatalogName, c.CatalogType))
+		}
+	}
+	list := inAddon
+	prefix := "catalogs of this addon: "
+	if len(list) == 0 {
+		list, prefix = sources, "no such addon, sources are: "
+	}
+	sort.Strings(list)
+	out := prefix + strings.Join(list, ", ")
+	if len(out) > 1800 {
+		out = out[:1800] + "…"
+	}
+	return out
 }

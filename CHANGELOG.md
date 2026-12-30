@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.15
+
+### Changed
+
+- `polyfin_smart_list_catalog`: a lookup that matches nothing, or several, now lists the
+  available catalog names (names and types only) (PLT-1164).
+
 ## 0.1.14
 
 ### Added
