@@ -19,10 +19,10 @@ resource "polyfin_smart_list" "films" {
   is refused instead of adding a second one.
 - `catalogs`: at least one. Read the ids with `polyfin_smart_list_catalog`.
 - `rules_json`, `exclude_json`: a JSON group `{"field":"group","match":"all|any","rules":[…]}`
-  (use `jsonencode`). Fields are those Polyfin documents (`genre`, `country`,
+  (use `jsonencode`). Fields are those Polyfin documents (`genre`, `country` (ISO 3166-1 alpha-2 code, e.g. `KR`),
   `type`, `year`, `tag`, …); `not` negates a rule; groups nest. An unknown JSON
   key is refused at plan time. Left out, the list keeps every title of its
-  catalogs, and nothing is excluded. Alternatives (Korea or Japan) are a nested
+  catalogs, and nothing is excluded. Alternatives (Korea or Japan: ISO codes `KR` and `JP`) are a nested
   group with `match = "any"`, not two rules of an `all` group.
 - `shown_as`: `library` (default) or `collection`. `sort`: `catalog` (default),
   `premiere`, `latestEpisode`, `seasonPremiere`, `rating`, `name`, `random`,
