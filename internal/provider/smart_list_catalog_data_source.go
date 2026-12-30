@@ -87,7 +87,7 @@ func (d *SmartListCatalogDataSource) Read(ctx context.Context, q datasource.Read
 	if len(hits) != 1 {
 		r.Diagnostics.AddError("Catalog not found or ambiguous",
 			fmt.Sprintf("%d catalogs match addon %q and catalog %q: name the type, or fix the names. Available: %s",
-				len(hits), m.AddonName.ValueString(), m.CatalogName.ValueString(), availableCatalogs(all, m.AddonName.ValueString())))
+				len(hits), m.AddonName.ValueString(), m.CatalogName.ValueString(), availableCatalogs(all, m.AddonName.ValueString(), m.CatalogName.ValueString())))
 		return
 	}
 	m.Type = types.StringValue(hits[0].CatalogType)
@@ -96,30 +96,55 @@ func (d *SmartListCatalogDataSource) Read(ctx context.Context, q datasource.Read
 	r.Diagnostics.Append(r.State.Set(ctx, &m)...)
 }
 
-// availableCatalogs names what a lookup could have meant: the catalogs of the
-// addon when its name exists, else the names of every source. Names and types
-// only, never an id, so that the message can be shown in a log.
-func availableCatalogs(all []polyfin.SmartCatalogInfo, addon string) string {
-	var inAddon, sources []string
+// availableCatalogs names what a lookup could have meant. When the addon
+// exists it lists the catalogs of that addon whose name contains the requested
+// catalog name (any case); with no such catalog it says how many the addon has
+// and lists the first few. When the addon does not exist it lists the sources.
+// Names and one-letter types only, never an id, so the message can be shown in
+// a log. The output is deliberately terse: CI logs keep about 300 characters.
+func availableCatalogs(all []polyfin.SmartCatalogInfo, addon, needle string) string {
+	var inAddon, matching, sources []string
 	seen := map[string]bool{}
+	needle = strings.ToLower(strings.TrimSpace(needle))
 	for _, c := range all {
 		if !seen[c.AddonName] {
 			seen[c.AddonName] = true
 			sources = append(sources, fmt.Sprintf("%q", c.AddonName))
 		}
-		if c.AddonName == addon {
-			inAddon = append(inAddon, fmt.Sprintf("%q (%s)", c.CatalogName, c.CatalogType))
+		if c.AddonName != addon {
+			continue
+		}
+		item := fmt.Sprintf("%s~%s", c.CatalogName, typeLetter(c.CatalogType))
+		inAddon = append(inAddon, item)
+		if needle != "" && strings.Contains(strings.ToLower(c.CatalogName), needle) {
+			matching = append(matching, item)
 		}
 	}
-	list := inAddon
-	prefix := "catalogs of this addon: "
-	if len(list) == 0 {
-		list, prefix = sources, "no such addon, sources are: "
+	sort.Strings(inAddon)
+	sort.Strings(matching)
+	var out string
+	switch {
+	case len(inAddon) == 0:
+		sort.Strings(sources)
+		out = "no such addon, sources: " + strings.Join(sources, ", ")
+	case len(matching) > 0:
+		out = fmt.Sprintf("%d/%d contain %q: %s", len(matching), len(inAddon), needle, strings.Join(matching, "|"))
+	default:
+		first := inAddon
+		if len(first) > 8 {
+			first = first[:8]
+		}
+		out = fmt.Sprintf("0/%d contain %q; first: %s", len(inAddon), needle, strings.Join(first, "|"))
 	}
-	sort.Strings(list)
-	out := prefix + strings.Join(list, ", ")
 	if len(out) > 1800 {
 		out = out[:1800] + "…"
 	}
 	return out
+}
+
+func typeLetter(t string) string {
+	if t == "" {
+		return "?"
+	}
+	return strings.ToUpper(t[:1])
 }

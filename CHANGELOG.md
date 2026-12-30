@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.16
+
+### Changed
+
+- `polyfin_smart_list_catalog`: the error now lists only the catalogs whose name contains the
+  requested name, in a terse form that fits a CI log (PLT-1164).
+
 ## 0.1.15
 
 ### Changed
