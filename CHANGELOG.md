@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.14
+
+### Added
+
+- `polyfin_smart_list_catalogs` data source: every catalog a smart list may use, by name (PLT-1164).
+
 ## 0.1.13
 
 ### Added
