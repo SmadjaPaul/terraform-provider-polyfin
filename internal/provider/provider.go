@@ -62,6 +62,7 @@ func (p *PolyfinProvider) Resources(_ context.Context) []func() resource.Resourc
 		func() resource.Resource { return NewVersionOrderResource() },
 		func() resource.Resource { return NewUserResource() },
 		func() resource.Resource { return NewSmartListResource() },
+		func() resource.Resource { return NewHomeRowResource() },
 		func() resource.Resource { return NewIdentityProviderResource() },
 	}
 }
