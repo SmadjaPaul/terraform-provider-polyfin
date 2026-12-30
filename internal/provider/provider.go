@@ -69,5 +69,6 @@ func (p *PolyfinProvider) DataSources(_ context.Context) []func() datasource.Dat
 	return []func() datasource.DataSource{
 		func() datasource.DataSource { return NewAddonsDataSource() },
 		func() datasource.DataSource { return NewSmartListCatalogDataSource() },
+		func() datasource.DataSource { return NewSmartListCatalogsDataSource() },
 	}
 }

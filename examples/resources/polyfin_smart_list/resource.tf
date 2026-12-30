@@ -18,8 +18,8 @@ resource "polyfin_smart_list" "drama" {
     field = "group", match = "all", rules = [
       { field = "type", value = "series" },
       { field = "group", match = "any", rules = [
-        { field = "country", value = "South Korea" },
-        { field = "country", value = "Japan" },
+        { field = "country", value = "KR" },
+        { field = "country", value = "JP" },
       ] },
     ]
   })
